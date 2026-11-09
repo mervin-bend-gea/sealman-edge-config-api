@@ -11,8 +11,11 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from async_requests import get_async, patch_async, post_async
-from blob_service import BlobContainerContext
-from constants import BLOB_SAS_TOKEN_MODULE_CONF, IOT_HUB_NAME, PUBLIC_STORAGE_ACCOUNT_NAME
+from blob_service import BlobContainerContext, blob_url
+from constants import (
+    BLOB_SAS_TOKEN_MODULE_CONF, IOT_HUB_NAME, PUBLIC_STORAGE_ACCOUNT_NAME,
+    MODULE_CONFIG_STORAGE_URL, MODULE_CONFIG_DEVICE_STORAGE_URL,
+)
 from exceptions import APIError, IoTBackendAPIError
 from helper import encode_iothub_id, get_iothub_auth_headers, validate_iothub_id
 
@@ -92,16 +95,18 @@ async def _twin_write(device_id: str, module_name: str, desired: Optional[dict])
     config_id = uuid.uuid4().hex
     try:
         async with BlobContainerContext(
-            PUBLIC_STORAGE_ACCOUNT_NAME, "iotedge-device-twin", sas_token=BLOB_SAS_TOKEN_MODULE_CONF
+            PUBLIC_STORAGE_ACCOUNT_NAME, "iotedge-device-twin", sas_token=BLOB_SAS_TOKEN_MODULE_CONF,
+            account_url=MODULE_CONFIG_STORAGE_URL,
         ) as container:
             blob = container.get_blob_client(f"{device_id}/{module_name}/{config_id}")
             await blob.upload_blob(json.dumps(desired or {}), overwrite=True)
     except Exception as exc:
         raise IoTBackendAPIError(f"could not upload data object to blob storage: {exc}", 400)
 
-    config_blob_url = (
-        f"https://{PUBLIC_STORAGE_ACCOUNT_NAME}.blob.core.windows.net/iotedge-device-twin/"
-        f"{_encode_id(device_id)}/{_encode_id(module_name)}/{config_id}?{BLOB_SAS_TOKEN_MODULE_CONF}"
+    config_blob_url = blob_url(
+        PUBLIC_STORAGE_ACCOUNT_NAME, "iotedge-device-twin",
+        f"{device_id}/{module_name}/{config_id}", BLOB_SAS_TOKEN_MODULE_CONF,
+        account_url=MODULE_CONFIG_DEVICE_STORAGE_URL or MODULE_CONFIG_STORAGE_URL,
     )
     patch = {"properties": {"desired": {"configBlobUrl": config_blob_url, "configId": config_id}}}
 

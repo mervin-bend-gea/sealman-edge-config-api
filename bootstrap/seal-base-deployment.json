@@ -61,7 +61,7 @@
                             "status": "running",
                             "type": "docker"
                         },
-                        "seal-net-discover": {
+                        "seal-app-net-discover": {
                             "restartPolicy": "always",
                             "settings": {
                                 "image": "$container_registry_address/seal-app-net-discover:1.0.1"

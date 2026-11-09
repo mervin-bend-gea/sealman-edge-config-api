@@ -125,6 +125,8 @@ async def test_twin_write_uploads_to_blob_and_patches_only_config_pointer(monkey
     monkeypatch.setattr(iotedge, "IOT_HUB_NAME", "myhub.azure-devices.net")
     monkeypatch.setattr(iotedge, "PUBLIC_STORAGE_ACCOUNT_NAME", "mystorage")
     monkeypatch.setattr(iotedge, "BLOB_SAS_TOKEN_MODULE_CONF", "sv=2021&sig=abc")
+    monkeypatch.setattr(iotedge, "MODULE_CONFIG_STORAGE_URL", None)
+    monkeypatch.setattr(iotedge, "MODULE_CONFIG_DEVICE_STORAGE_URL", None)
     monkeypatch.setattr(iotedge, "BlobContainerContext", FakeContainerContext)
 
     result = await iotedge._twin_write("device-1", "module-1", {"setting": "value"})
@@ -133,6 +135,7 @@ async def test_twin_write_uploads_to_blob_and_patches_only_config_pointer(monkey
     desired = patch_captured["json"]["properties"]["desired"]
     assert set(desired.keys()) == {"configBlobUrl", "configId"}
     assert result == {"configId": desired["configId"]}
+    assert desired["configBlobUrl"].startswith("https://mystorage.blob.core.windows.net/iotedge-device-twin/device-1/module-1/")
 
 
 @pytest.mark.asyncio

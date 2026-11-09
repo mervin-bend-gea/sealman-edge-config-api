@@ -1,5 +1,24 @@
 # Storage Account Prerequisites
 
+## Local module configuration with Azurite
+
+Module configuration supports optional `MODULE_CONFIG_STORAGE_URL` (API access) and
+`MODULE_CONFIG_DEVICE_STORAGE_URL` (edge access) account endpoints. Leave both unset
+for the existing Azure endpoints. The device endpoint defaults to the API endpoint.
+Path-style endpoints such as `http://127.0.0.1:10000/opcualab` are supported.
+Configure `PUBLIC_STORAGE_ACCOUNT_NAME` and `BLOB_SAS_TOKEN_MODULE_CONF` for that
+account and create the private `iotedge-device-twin` container before use.
+HTTP is intended only for an isolated local development network.
+
+Both core and extension twin writes use these endpoints. Configuration reads follow
+the twin's configured blob within that device/module directory, including versioned
+extension writes. Devices without a pointer retain the legacy `current` lookup.
+Other storage features, including binary configuration and SEMS templates, continue
+to use their existing storage settings.
+
+The workspace's `opcua-lab` compose project includes an emulator and initialization
+script. Never reuse emulator credentials for production.
+
 ## Platform Configuration Bootstrap
 
 Before using platform configuration features, the following Azure Blob Storage resources must be created manually in the storage account specified by the `INTERNAL_STORAGE_ACCOUNT_NAME` environment variable.
@@ -32,5 +51,4 @@ If these blobs are missing, platform configuration endpoints may fail when readi
 ## Note
 
 This bootstrap is currently a manual setup step. In the future, this data is planned to be moved from Blob Storage to PostgreSQL.
-
 
