@@ -16,7 +16,6 @@ class VariableDecl(BaseModel):
     name: str = Field(..., max_length=64)
     type: Literal["string", "text", "number", "integer", "boolean", "enum"] = "string"
     required: bool = True
-    default: Optional[JsonScalar] = None
     options: Optional[List[JsonScalar]] = None
     label: Optional[str] = Field(None, max_length=128)
     description: Optional[str] = Field(None, max_length=1024)

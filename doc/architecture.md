@@ -109,7 +109,7 @@ Namespaces are managed with `module_config.template.write`; only empty ones can 
 
 | Syntax | Meaning |
 |---|---|
-| `${name}` | declared variable (`string`, `text` (multi-line input), `number`, `integer`, `boolean`, `enum`; `required`, `default`) |
+| `${name}` | declared variable (`string`, `text` (multi-line input), `number`, `integer`, `boolean`, `enum`; `required`) |
 | `${device.a.b}` | device metadata (`devices.device_data`) |
 | `"${x}"` (whole string) | keeps the value's JSON type; an optional variable without value removes the key / list item |
 | `$${` | literal `${` |

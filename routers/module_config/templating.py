@@ -3,13 +3,13 @@ Structural JSON templating for module configurations.
 
 A template is a JSON object whose string values may contain placeholders:
 
-- ``${name}``          a declared variable (user input, falling back to its default); type ``text``
+- ``${name}``          a declared variable (user input); type ``text``
                        is a string entered in a multi-line field
 - ``${device.field}``  a read-only device metadata field (dotted path into ``device_data``)
 - ``$${``              a literal ``${``
 
 A string that consists of exactly one placeholder keeps the value's JSON type, otherwise the
-value is interpolated as text. An optional variable without value or default removes the
+value is interpolated as text. An optional variable without value removes the
 key (or list item) it stands in for. Keys are never substituted.
 
 ``$ref`` and ``$secret`` are reserved for later versions (sub-templates, secrets) and rejected.
@@ -162,11 +162,6 @@ def lint(body: Any, variables: List[Dict[str, Any]]) -> List[Dict[str, str]]:
         if var_type == "enum" and not decl.get("options"):
             findings.append(finding(path, "error", "enum-without-options", f"Enum variable '{name}' needs options"))
             continue
-        if decl.get("default") is not None:
-            try:
-                coerce(decl["default"], decl)
-            except ValueError as exc:
-                findings.append(finding(path, "error", "bad-default", f"Default of '{name}': {exc}"))
 
     used = set()
     for kind, path, text in _walk_strings(body):
@@ -222,11 +217,6 @@ class _Renderer:
                     self.scope[name] = coerce(supplied, decl)
                 except ValueError as exc:
                     self.findings.append(finding(f"/values/{name}", "error", "bad-value", f"'{name}': {exc}"))
-                    self.scope[name] = OMIT
-            elif decl.get("default") is not None:
-                try:
-                    self.scope[name] = coerce(decl["default"], decl)
-                except ValueError:
                     self.scope[name] = OMIT
             elif decl.get("required", True):
                 self.findings.append(finding(f"/values/{name}", "error", "missing-variable",

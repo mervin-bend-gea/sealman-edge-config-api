@@ -20,8 +20,8 @@ TEMPLATE = {
     "description": "Basic discovery",
     "body": {"interval": "${interval}", "site": "${device.site}", "ranges": ["${range}"], "debug": "${debug}"},
     "variables": [
-        {"name": "interval", "type": "integer", "default": 60},
         {"name": "range", "type": "string"},
+        {"name": "interval", "type": "integer"},
         {"name": "debug", "type": "boolean", "required": False},
     ],
     "comment": "first",
@@ -144,7 +144,7 @@ class TestTemplateLibrary:
         lint = (await client.post("/module-config-templates/lint", json={"body": {"a": "${x}"}, "variables": []})).json()
         assert lint["ok"] is False
         preview = (await client.post("/module-config-templates/preview", json={
-            **TEMPLATE, "values": {"range": "10.0.0.0/24"}, "device": {"site": "Demo"}})).json()
+            **TEMPLATE, "values": {"range": "10.0.0.0/24", "interval": 60}, "device": {"site": "Demo"}})).json()
         assert preview["ok"] is True
         assert preview["config"] == {"interval": 60, "site": "Demo", "ranges": ["10.0.0.0/24"]}
 
@@ -159,7 +159,7 @@ class TestDeviceModuleConfig:
         assert render["findings"][0]["path"] == "/values/range"
 
         response = await client.post(f"/{device}/modules/{MODULE}/config/apply", json={
-            "template_id": template["id"], "values": {"range": "10.0.0.0/24", "debug": "true"}, "comment": "go"})
+            "template_id": template["id"], "values": {"range": "10.0.0.0/24", "interval": 60, "debug": "true"}, "comment": "go"})
         assert response.status_code == 200, response.text
         applied = response.json()
         content = {"interval": 60, "site": "Aachen", "ranges": ["10.0.0.0/24"], "debug": True}
@@ -415,7 +415,7 @@ class TestNamespaces:
         assert await available("ns-aachen") == ["private", "shared"]
         assert await available("ns-duesseldorf") == ["shared"]
 
-        body = {"template_id": private["id"], "values": {"range": "10.0.0.0/24"}}
+        body = {"template_id": private["id"], "values": {"range": "10.0.0.0/24", "interval": 60}}
         denied = await client.post("/ns-duesseldorf/modules/seal-demo-x/config/render", json=body)
         assert denied.status_code == 403 and "Aachen only" in denied.json()["message"]
         assert (await client.post("/ns-duesseldorf/modules/seal-demo-x/config/apply", json=body)).status_code == 403
@@ -423,7 +423,7 @@ class TestNamespaces:
         assert (await client.post("/ns-aachen/modules/seal-demo-x/config/render", json=body)).status_code == 200
         assert (await client.post("/ns-aachen/modules/seal-demo-x/config/apply", json=body)).status_code == 200
         shared_ok = await client.post("/ns-duesseldorf/modules/seal-demo-x/config/render",
-                                      json={"template_id": shared["id"], "values": {"range": "x"}})
+                                      json={"template_id": shared["id"], "values": {"range": "x", "interval": 1}})
         assert shared_ok.status_code == 200
 
         # widening the scopes takes effect immediately
