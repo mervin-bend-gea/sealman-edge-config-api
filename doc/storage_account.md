@@ -10,9 +10,13 @@ Configure `PUBLIC_STORAGE_ACCOUNT_NAME` and `BLOB_SAS_TOKEN_MODULE_CONF` for tha
 account and create the private `iotedge-device-twin` container before use.
 HTTP is intended only for an isolated local development network.
 
-Both core and extension twin writes use these endpoints. Configuration reads follow
-the twin's configured blob within that device/module directory, including versioned
-extension writes. Devices without a pointer retain the legacy `current` lookup.
+Both core and extension twin writes use these endpoints and go through one write path
+(`routers/module_config/service.py`): every write uploads an immutable blob
+`{device}/{module}/{configId}` and records a revision (see `architecture.md`).
+Configuration reads follow the twin's configured blob within that device/module
+directory. Devices without a pointer, or written by older API versions, retain the
+legacy `current` lookup. Blobs are never deleted; plan a lifecycle rule if the
+history should be bounded.
 Other storage features, including binary configuration and SEMS templates, continue
 to use their existing storage settings.
 

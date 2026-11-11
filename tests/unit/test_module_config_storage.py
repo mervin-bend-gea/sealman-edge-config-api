@@ -113,3 +113,30 @@ async def test_rejects_foreign_or_mismatched_blob_pointer_without_storage_io(sto
         await reader.get_module_twin_config("dev", "mod")
     assert error.value.status_code == 409
     assert storage["path"] is None
+
+
+@pytest.mark.asyncio
+async def test_reported_returns_everything_but_iot_hub_metadata(monkeypatch):
+    reported_reader = import_module("routers.module_config.routes.get_module_twin_reported")
+    reported = {"configId": "c1", "config": {"status": True}, "custom": {"a": 1}, "$version": 4,
+                "$metadata": {"$lastUpdated": "2026-11-09T10:00:00Z"}}
+
+    async def get(url, responses, **kwargs):
+        responses[url] = SimpleNamespace(status_code=200, json=lambda: {"properties": {"reported": reported}})
+
+    monkeypatch.setattr(reported_reader, "get_async", get)
+    monkeypatch.setattr(reported_reader, "get_iothub_auth_headers", lambda: {})
+    assert await reported_reader.get_module_twin_reported("dev", "mod") == {
+        "configId": "c1", "config": {"status": True}, "custom": {"a": 1}, "$version": 4,
+        "lastUpdated": "2026-11-09T10:00:00Z",
+    }
+    reported.clear()
+    assert await reported_reader.get_module_twin_reported("dev", "mod") is None
+
+    async def missing(url, responses, **kwargs):
+        responses[url] = SimpleNamespace(status_code=404, text="no")
+
+    monkeypatch.setattr(reported_reader, "get_async", missing)
+    with pytest.raises(IoTBackendAPIError) as exc:
+        await reported_reader.get_module_twin_reported("dev", "mod")
+    assert exc.value.status_code == 404

@@ -12,17 +12,11 @@ from azure.core.exceptions import ResourceNotFoundError
 from helper import encode_iothub_id, get_iothub_auth_headers
 
 
-async def get_module_twin_config(device, module):
+def blob_name_from_desired(device, module, desired):
     """
-        Returns the current configuration from the module-twin.
+        Returns the blob name (`current` or the `configId`) the desired properties point to,
+        rejecting pointers outside `{device}/{module}/` of the configured storage.
     """
-    url = f"https://{IOT_HUB_NAME}/twins/{encode_iothub_id(device)}/modules/{encode_iothub_id(module)}?api-version=2020-05-31-preview"
-    responses = {}
-    await get_async(url, responses, headers=get_iothub_auth_headers(), timeout=15)
-    response = responses[url]
-    if response.status_code != 200:
-        raise IoTBackendAPIError(f"Could not read module {module} on device {device}", response.status_code)
-    desired = response.json().get("properties", {}).get("desired", {})
     pointer = desired.get("configBlobUrl")
     filename = "current"
     if pointer:
@@ -38,6 +32,34 @@ async def get_module_twin_config(device, module):
             not re.fullmatch(r"[a-f0-9]{32}", filename) or filename != desired.get("configId")
         ):
             raise IoTBackendAPIError("Module configuration has an unsupported blob reference", 409)
+    return filename
+
+
+async def get_module_twin_desired(device, module):
+    url = f"https://{IOT_HUB_NAME}/twins/{encode_iothub_id(device)}/modules/{encode_iothub_id(module)}?api-version=2020-05-31-preview"
+    responses = {}
+    await get_async(url, responses, headers=get_iothub_auth_headers(), timeout=15)
+    response = responses[url]
+    if response.status_code != 200:
+        raise IoTBackendAPIError(f"Could not read module {module} on device {device}", response.status_code)
+    return response.json().get("properties", {}).get("desired", {})
+
+
+async def get_module_twin_config(device, module):
+    """
+        Returns the current configuration from the module-twin.
+    """
+    desired = await get_module_twin_desired(device, module)
+    pointer = desired.get("configBlobUrl")
+    filename = blob_name_from_desired(device, module, desired)
+    return await read_module_config_blob(device, module, filename, missing_ok=not pointer)
+
+
+async def read_module_config_blob(device, module, filename, missing_ok=False):
+    """
+        Reads and parses the config blob `{device}/{module}/{filename}`.
+        Returns None for a missing blob if `missing_ok`.
+    """
     try:
         async with BlobContainerContext(
             PUBLIC_STORAGE_ACCOUNT_NAME, "iotedge-device-twin", sas_token=BLOB_SAS_TOKEN_MODULE_CONF,
@@ -48,7 +70,7 @@ async def get_module_twin_config(device, module):
             content_str = await blob_content.readall()
             return json.loads(content_str)
     except ResourceNotFoundError:
-        if not pointer:
+        if missing_ok:
             return None
         raise IoTBackendAPIError("The module's referenced configuration blob is missing", 404)
     except Exception as ex:
